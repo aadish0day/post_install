@@ -95,6 +95,60 @@ is_valid_jar() {
     [[ "$magic" == "PK" ]]
 }
 
+# Ensure a standalone extension JAR is present and valid, downloading it if needed.
+# Returns non-zero when no usable copy could be obtained.
+ensure_jar() {
+    local label="$1"
+    local file="$2"
+    local url="$3"
+    local min_size="$4"
+    local tmp="$file.tmp"
+
+    if [[ -f "$file" ]] && is_valid_jar "$file" "$min_size" && [[ "${force_download:-false}" == false ]]; then
+        echo "Existing $label verified ($(( $(get_file_size "$file") / 1024 / 1024 ))MB)."
+        return 0
+    fi
+
+    echo "Downloading $label..."
+    local ok=false
+    if command -v aria2c &>/dev/null; then
+        aria2c -x 16 -s 16 -j 16 -k 1M -c --file-allocation=none \
+            -d "$(dirname "$file")" -o "$(basename "$tmp")" "$url" 2>/dev/null || true
+        rm -f "$tmp.aria2" 2>/dev/null || true
+        is_valid_jar "$tmp" "$min_size" && ok=true
+    fi
+    if [[ "$ok" == false ]] && command -v curl &>/dev/null; then
+        curl -fLC - --connect-timeout 10 --retry 3 --retry-delay 2 --progress-bar -o "$tmp" "$url" &&
+            is_valid_jar "$tmp" "$min_size" && ok=true
+    fi
+    if [[ "$ok" == false ]] && command -v wget &>/dev/null; then
+        wget -O "$tmp" --quiet --show-progress "$url" && is_valid_jar "$tmp" "$min_size" && ok=true
+    fi
+
+    if [[ "$ok" == true ]]; then
+        mv -f "$tmp" "$file"
+        echo "Successfully downloaded $(basename "$file")."
+        return 0
+    fi
+    rm -f "$tmp" 2>/dev/null || true
+    echo "WARNING: Failed to download valid $label ($url)." >&2
+    return 1
+}
+
+# Probe the Burp CA endpoint and confirm it serves a real certificate.
+burp_cert_is_valid() {
+    local probe="$1"
+    local url="$2"
+    curl -sSL -f -m 2 "$url" -o "$probe" 2>/dev/null && [ -s "$probe" ] || return 1
+    if command -v openssl &>/dev/null; then
+        openssl x509 -inform DER -in "$probe" -noout 2>/dev/null ||
+            openssl x509 -inform PEM -in "$probe" -noout 2>/dev/null
+    else
+        head -c 2 "$probe" 2>/dev/null | cmp -s <(printf "\x30\x82") - ||
+            grep -q "^-----BEGIN CERTIFICATE-----" "$probe" 2>/dev/null
+    fi
+}
+
 # Pre-seed JRE Warning Suppression
 suppress_jre_warnings() {
     echo "Configuring JRE warning suppression..."
@@ -536,24 +590,18 @@ run_burp_installation() {
         fi
     done
 
-    # Prune old .bk jars: keep at most the 2 most recent .bk files in $REPO_DIR (B10)
+    # Prune old backups, keeping the 2 most recent .jar.bk files in $REPO_DIR
     local -a bk_files=()
-    local bk
-    local -A seen_bk=()
-    for bk in "$REPO_DIR"/*.jar.bk "$REPO_DIR"/burpsuite_pro*.bk; do
+    local bk mtime
+    for bk in "$REPO_DIR"/*.jar.bk; do
         [ -f "$bk" ] || continue
-        if [[ -n "${seen_bk["$bk"]:-}" ]]; then
-            continue
-        fi
-        seen_bk["$bk"]=1
-        local mtime
         mtime=$(stat -c %Y "$bk" 2>/dev/null || stat -f %m "$bk" 2>/dev/null || echo 0)
-        bk_files+=("$mtime $bk")
+        bk_files+=("$mtime|$bk")
     done
 
     if [ ${#bk_files[@]} -gt 2 ]; then
         local -a sorted_bks=()
-        mapfile -t sorted_bks < <(printf '%s\n' "${bk_files[@]}" | sort -k1,1rn | cut -d' ' -f2-)
+        mapfile -t sorted_bks < <(printf '%s\n' "${bk_files[@]}" | sort -t'|' -k1,1rn | cut -d'|' -f2-)
         local i
         for ((i = 2; i < ${#sorted_bks[@]}; i++)); do
             echo "Pruning older backup jar: $(basename "${sorted_bks[i]}")"
@@ -841,7 +889,7 @@ Environment Variables:
   BURP_JAR                 Path or filename of Burp JAR to run (e.g. BURP_JAR=burpsuite_pro_v2026.11.jar)
   BURP_MAX_RAM             Maximum Java heap memory (e.g. 8g, 8192m, 60%, or -Xmx8g; defaults to 50% RAM)
                            (Also respects BURP_MEMORY or BURP_RAM)
-  BURP_GC                  Garbage collector override: ZGC, G1, Parallel, Shenandoah, or none
+  BURP_GC                  Garbage collector override: ZGC, G1, Parallel, Shenandoah, or none (default: G1)
   BURP_JAVA_OPTS           Custom JVM flags appended to command line (preserves required opens)
   JAVA_OPTS                Standard JVM flags (appended before BURP_JAVA_OPTS)
   BURP_SCALE               UI scaling factor (e.g. BURP_SCALE=1, 1.25, 2; overrides -Dsun.java2d.uiScale)
@@ -1068,7 +1116,7 @@ elif [ "\$user_has_mem" -eq 1 ]; then
     MEM_OPTS=()
 fi
 
-# Garbage Collector configuration with Generational ZGC & G1GC fallback
+# Garbage Collector configuration (G1GC default, ZGC opt-in via BURP_GC=ZGC)
 GC_OPTS=()
 if [ "\$user_has_gc" -eq 0 ]; then
     if [ -n "\${BURP_GC:-}" ]; then
@@ -1096,25 +1144,27 @@ if [ "\$user_has_gc" -eq 0 ]; then
                 GC_OPTS=()
                 ;;
             *)
-                echo "[!] Warning: Unknown BURP_GC='\$BURP_GC'. Using auto-detected GC." >&2
-                if "\$JAVA_BIN" -XX:+UseZGC -XX:+ZGenerational -version >/dev/null 2>&1; then
-                    GC_OPTS=("-XX:+UseZGC" "-XX:+ZGenerational")
-                elif "\$JAVA_BIN" -XX:+UseZGC -version >/dev/null 2>&1; then
-                    GC_OPTS=("-XX:+UseZGC")
-                else
-                    GC_OPTS=("-XX:+UseG1GC")
-                fi
+                echo "[!] Warning: Unknown BURP_GC='\$BURP_GC'. Using default G1GC." >&2
+                GC_OPTS=("-XX:+UseG1GC")
                 ;;
         esac
     else
+        # G1GC is the default: it starts with a smaller footprint and is the only
+        # collector here where -XX:+UseStringDeduplication is implemented.
+        # Opt into Generational ZGC with BURP_GC=ZGC.
         GC_OPTS=("-XX:+UseG1GC")
-        if "\$JAVA_BIN" -XX:+UseZGC -XX:+ZGenerational -version >/dev/null 2>&1; then
-            GC_OPTS=("-XX:+UseZGC" "-XX:+ZGenerational")
-        elif "\$JAVA_BIN" -XX:+UseZGC -version >/dev/null 2>&1; then
-            GC_OPTS=("-XX:+UseZGC")
-        fi
     fi
 fi
+
+# String deduplication only exists in G1GC and ShenandoahGC. HotSpot accepts
+# the flag under other collectors and silently does nothing, so emit it only
+# where it has an implementation.
+STRING_DEDUP_OPTS=()
+case " \${GC_OPTS[*]:-} " in
+    *" -XX:+UseG1GC "* | *" -XX:+UseShenandoahGC "*)
+        STRING_DEDUP_OPTS=("-XX:+UseStringDeduplication")
+        ;;
+esac
 
 # UI Scaling (HiDPI / KDE Wayland Fractional Scaling)
 BURP_SCALE_OPTS=()
@@ -1163,7 +1213,7 @@ JVM_OPTS=(
     "\${MEM_OPTS[@]}"
     "\${GC_OPTS[@]}"
     # Deduplicate repetitive HTTP header/string allocations in proxy history
-    -XX:+UseStringDeduplication
+    "\${STRING_DEDUP_OPTS[@]}"
     # Font and Desktop rendering
     -Dawt.useSystemAAFontSettings=lcd
     "\${BURP_SCALE_OPTS[@]}"
@@ -1200,6 +1250,20 @@ if [ "\$DRY_RUN" -eq 1 ]; then
     echo "==============================================="
     exit 0
 fi
+
+# Native diagnostics share one implementation; both --diag and --burp-diag use it.
+run_native_diagnostics() {
+    cd "\$REPO_DIR" || exit 1
+    coproc JAVA_PROC { "\$JAVA_BIN" "\${JVM_OPTS[@]}" --diagnostics 2>&1; }
+    while IFS= read -r line <&"\${JAVA_PROC[0]}"; do
+        echo "\$line"
+        if [[ "\$line" =~ superuser ]]; then
+            break
+        fi
+    done
+    kill "\${JAVA_PROC_PID}" 2>/dev/null || true
+    wait "\${JAVA_PROC_PID}" 2>/dev/null || true
+}
 
 if [ "\$DO_DIAG" = true ]; then
     echo "================================================================================"
@@ -1251,30 +1315,12 @@ if [ "\$DO_DIAG" = true ]; then
     echo "================================================================================"
     echo
     echo "=== Running Native Burp Suite Diagnostics ==="
-    cd "\$REPO_DIR" || exit 1
-    coproc JAVA_PROC { "\$JAVA_BIN" "\${JVM_OPTS[@]}" --diagnostics 2>&1; }
-    while IFS= read -r line <&"\${JAVA_PROC[0]}"; do
-        echo "\$line"
-        if [[ "\$line" =~ superuser ]]; then
-            break
-        fi
-    done
-    kill "\${JAVA_PROC_PID}" 2>/dev/null || true
-    wait "\${JAVA_PROC_PID}" 2>/dev/null || true
+    run_native_diagnostics
     exit 0
 fi
 
 if [ "\$DO_BURP_DIAG" = true ]; then
-    cd "\$REPO_DIR" || exit 1
-    coproc JAVA_PROC { "\$JAVA_BIN" "\${JVM_OPTS[@]}" --diagnostics 2>&1; }
-    while IFS= read -r line <&"\${JAVA_PROC[0]}"; do
-        echo "\$line"
-        if [[ "\$line" =~ superuser ]]; then
-            break
-        fi
-    done
-    kill "\${JAVA_PROC_PID}" 2>/dev/null || true
-    wait "\${JAVA_PROC_PID}" 2>/dev/null || true
+    run_native_diagnostics
     exit 0
 fi
 
@@ -1331,7 +1377,7 @@ EOF
     fi
 
     # 5. Copy local assets and system integrations
-    local core_dir="${BURP_LIB_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"
+    local core_dir="$BURP_LIB_DIR"
     echo "Copying shared configuration and icon..."
     if [[ -f "$core_dir/burp/.config.ini" ]]; then
         cp -f "$core_dir/burp/.config.ini" "$REPO_DIR/" 2>/dev/null || true
@@ -1371,86 +1417,14 @@ EOF
 
     echo "Configuring Jython Standalone 2.7.4..."
     local min_jython_size=20971520 # 20MB
-    if [[ -f "$JYTHON_FILE" ]] && is_valid_jar "$JYTHON_FILE" "$min_jython_size" && [[ "$force_download" == false ]]; then
-        local jython_size
-        jython_size="$(get_file_size "$JYTHON_FILE")"
-        echo "Existing Jython standalone verified ($((jython_size / 1024 / 1024))MB)."
-    else
-        echo "Downloading Jython Standalone 2.7.4..."
-        local download_ok=false
-        if command -v aria2c &>/dev/null; then
-            if aria2c -x 16 -s 16 -j 16 -k 1M -c --file-allocation=none -d "$REPO_DIR" -o "$JYTHON_JAR.tmp" "$JYTHON_URL" 2>/dev/null; then
-                if is_valid_jar "$JYTHON_FILE.tmp" "$min_jython_size"; then
-                    download_ok=true
-                fi
-            fi
-            rm -f "$JYTHON_FILE.tmp.aria2" 2>/dev/null || true
-        fi
-        if [[ "$download_ok" == false ]] && command -v curl &>/dev/null; then
-            if curl -fLC - --connect-timeout 10 --retry 3 --retry-delay 2 --progress-bar -o "$JYTHON_FILE.tmp" "$JYTHON_URL"; then
-                if is_valid_jar "$JYTHON_FILE.tmp" "$min_jython_size"; then
-                    download_ok=true
-                fi
-            fi
-        fi
-        if [[ "$download_ok" == false ]] && command -v wget &>/dev/null; then
-            if wget -O "$JYTHON_FILE.tmp" --quiet --show-progress "$JYTHON_URL"; then
-                if is_valid_jar "$JYTHON_FILE.tmp" "$min_jython_size"; then
-                    download_ok=true
-                fi
-            fi
-        fi
-
-        if [[ "$download_ok" == true && -f "$JYTHON_FILE.tmp" ]] && is_valid_jar "$JYTHON_FILE.tmp" "$min_jython_size"; then
-            mv -f "$JYTHON_FILE.tmp" "$JYTHON_FILE"
-            echo "Successfully downloaded $JYTHON_JAR."
-        else
-            echo "WARNING: Failed to download valid Jython standalone jar ($JYTHON_URL)." >&2
-            rm -f "$JYTHON_FILE.tmp" 2>/dev/null || true
-            extension_warnings+=("Jython Standalone 2.7.4 (Python extensions unavailable)")
-        fi
+    if ! ensure_jar "Jython Standalone 2.7.4" "$JYTHON_FILE" "$JYTHON_URL" "$min_jython_size"; then
+        extension_warnings+=("Jython Standalone 2.7.4 (Python extensions unavailable)")
     fi
 
     echo "Configuring JRuby Standalone $JRUBY_VERSION..."
     local min_jruby_size=31457280 # 30MB
-    if [[ -f "$JRUBY_FILE" ]] && is_valid_jar "$JRUBY_FILE" "$min_jruby_size" && [[ "$force_download" == false ]]; then
-        local jruby_size
-        jruby_size="$(get_file_size "$JRUBY_FILE")"
-        echo "Existing JRuby standalone verified ($((jruby_size / 1024 / 1024))MB)."
-    else
-        echo "Downloading JRuby Standalone $JRUBY_VERSION..."
-        local jruby_download_ok=false
-        if command -v aria2c &>/dev/null; then
-            if aria2c -x 16 -s 16 -j 16 -k 1M -c --file-allocation=none -d "$REPO_DIR" -o "$JRUBY_JAR.tmp" "$JRUBY_URL" 2>/dev/null; then
-                if is_valid_jar "$JRUBY_FILE.tmp" "$min_jruby_size"; then
-                    jruby_download_ok=true
-                fi
-            fi
-            rm -f "$JRUBY_FILE.tmp.aria2" 2>/dev/null || true
-        fi
-        if [[ "$jruby_download_ok" == false ]] && command -v curl &>/dev/null; then
-            if curl -fLC - --connect-timeout 10 --retry 3 --retry-delay 2 --progress-bar -o "$JRUBY_FILE.tmp" "$JRUBY_URL"; then
-                if is_valid_jar "$JRUBY_FILE.tmp" "$min_jruby_size"; then
-                    jruby_download_ok=true
-                fi
-            fi
-        fi
-        if [[ "$jruby_download_ok" == false ]] && command -v wget &>/dev/null; then
-            if wget -O "$JRUBY_FILE.tmp" --quiet --show-progress "$JRUBY_URL"; then
-                if is_valid_jar "$JRUBY_FILE.tmp" "$min_jruby_size"; then
-                    jruby_download_ok=true
-                fi
-            fi
-        fi
-
-        if [[ "$jruby_download_ok" == true && -f "$JRUBY_FILE.tmp" ]] && is_valid_jar "$JRUBY_FILE.tmp" "$min_jruby_size"; then
-            mv -f "$JRUBY_FILE.tmp" "$JRUBY_FILE"
-            echo "Successfully downloaded $JRUBY_JAR."
-        else
-            echo "WARNING: Failed to download valid JRuby standalone jar ($JRUBY_URL)." >&2
-            rm -f "$JRUBY_FILE.tmp" 2>/dev/null || true
-            extension_warnings+=("JRuby Standalone $JRUBY_VERSION (Ruby extensions unavailable)")
-        fi
+    if ! ensure_jar "JRuby Standalone $JRUBY_VERSION" "$JRUBY_FILE" "$JRUBY_URL" "$min_jruby_size"; then
+        extension_warnings+=("JRuby Standalone $JRUBY_VERSION (Ruby extensions unavailable)")
     fi
 
     if [[ (-f "$JYTHON_FILE" && $(get_file_size "$JYTHON_FILE") -gt $min_jython_size) || (-f "$JRUBY_FILE" && $(get_file_size "$JRUBY_FILE") -gt $min_jruby_size) ]]; then
@@ -1502,7 +1476,7 @@ PYEOF
 [Desktop Entry]
 Name=Burp Suite Professional
 Comment=Burp Suite Professional - Web Application Security Testing
-Exec=$launcher_path %F
+Exec=env BURP_GC=G1 $launcher_path %F
 Icon=burpsuitepro
 Terminal=false
 Type=Application
@@ -1596,28 +1570,13 @@ EOF
         local tmp_probe
         tmp_probe="$(mktemp "${TMPDIR:-/tmp}/burp-cert-check-XXXXXX.tmp" 2>/dev/null || mktemp /tmp/burp-cert-check-XXXXXX.tmp)"
 
-        # Bug fix: nested function definition inside a function is a bash portability hazard
-        # under set -euo pipefail. Replaced with an inline helper using a subshell.
-        _check_burp_cert() {
-            local _probe="$1"
-            local _url="$2"
-            curl -sSL -f -m 2 "$_url" -o "$_probe" 2>/dev/null && [ -s "$_probe" ] || return 1
-            if command -v openssl &>/dev/null; then
-                openssl x509 -inform DER -in "$_probe" -noout 2>/dev/null ||
-                    openssl x509 -inform PEM -in "$_probe" -noout 2>/dev/null
-            else
-                head -c 2 "$_probe" 2>/dev/null | cmp -s <(printf "\x30\x82") - ||
-                    grep -q "^-----BEGIN CERTIFICATE-----" "$_probe" 2>/dev/null
-            fi
-        }
-
-        if _check_burp_cert "$tmp_probe" "$cert_url"; then
+        if burp_cert_is_valid "$tmp_probe" "$cert_url"; then
             cert_active=true
         else
             echo "Waiting for Burp Suite proxy listener and CA certificate (up to 30s)..."
             for ((att = 1; att <= 10; att++)); do
                 sleep 3
-                if _check_burp_cert "$tmp_probe" "$cert_url"; then
+                if burp_cert_is_valid "$tmp_probe" "$cert_url"; then
                     cert_active=true
                     break
                 fi
