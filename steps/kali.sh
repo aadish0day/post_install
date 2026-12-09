@@ -2,7 +2,7 @@
 # Kali Linux step implementations and plan builder
 
 # All tool checkouts (web pentest tools, wordlists) live under one directory.
-export TOOL_DIR="${TOOL_DIR:-$HOME/cybersec}"
+export TOOL_DIR="${TOOL_DIR:-$HOME/tool}"
 
 step_kali_core() {
     if [ "${DRY_RUN_MODE:-false}" = true ]; then return 0; fi

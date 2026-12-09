@@ -4,19 +4,19 @@ set -euo pipefail
 # Caido CLI: lightweight web security proxy (https://caido.io)
 # Kali ships caido-cli in its repos: that is the supported, signed path.
 # The direct-download fallback has no published checksum and is opt-in only.
+# Everything is exposed through a user-owned launcher in ~/.local/bin.
 
 # shellcheck source=kali/apps/web/_common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/_common.sh"
 web_init
-INSTALL_DIR="/usr/local/bin"
+CAIDO_DIR="$TOOL_BASE/caido"
+CAIDO_BIN="$CAIDO_DIR/bin/caido-cli"
 
 echo "=== Installing Caido CLI on Kali Linux ==="
 
 if apt_has_candidate caido-cli; then
     apt_install caido-cli
-    if ! command -v caido &>/dev/null && command -v caido-cli &>/dev/null; then
-        sudo ln -sf "$(command -v caido-cli)" "$INSTALL_DIR/caido"
-    fi
+    CLI_PATH="$(command -v caido-cli)"
 else
     if [ "${CAIDO_ALLOW_UNVERIFIED:-0}" != 1 ]; then
         error "caido-cli is not available from your apt repositories (is this Kali?)."
@@ -49,13 +49,23 @@ else
     trap 'rm -rf "$TEMP_DIR"' EXIT
     curl -fsSL -o "$TEMP_DIR/caido.tar.gz" "$DOWNLOAD_URL"
     tar -xzf "$TEMP_DIR/caido.tar.gz" -C "$TEMP_DIR"
-    CLI_BIN="$(find "$TEMP_DIR" -type f -name 'caido-cli' | head -n 1)"
-    [ -n "$CLI_BIN" ] || {
+    EXTRACTED_BIN="$(find "$TEMP_DIR" -type f -name 'caido-cli' | head -n 1)"
+    [ -n "$EXTRACTED_BIN" ] || {
         error "caido-cli binary not found in archive."
         exit 1
     }
-    sudo install -m 0755 "$CLI_BIN" "$INSTALL_DIR/caido-cli"
-    sudo ln -sf "$INSTALL_DIR/caido-cli" "$INSTALL_DIR/caido"
+    run_as_target mkdir -p "$CAIDO_DIR/bin"
+    run_as_target install -m 0755 "$EXTRACTED_BIN" "$CAIDO_BIN"
+    CLI_PATH="$CAIDO_BIN"
 fi
 
-log "Caido CLI installation complete! Run: caido-cli --listen 127.0.0.1:8080  then open http://127.0.0.1:8080"
+remove_legacy_wrapper caido
+remove_legacy_wrapper caido-cli
+install_user_wrapper caido <<WRAP
+#!/usr/bin/env bash
+exec "$CLI_PATH" "\$@"
+WRAP
+run_as_target ln -sf "$USER_BIN/caido" "$USER_BIN/caido-cli"
+path_hint
+
+log "Caido CLI installation complete! Run: caido --listen 127.0.0.1:8080  then open http://127.0.0.1:8080"

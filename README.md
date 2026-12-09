@@ -291,7 +291,7 @@ Hardware auto-detection overrides profile defaults dynamically (e.g. `CFG_AMD_GP
 - **Desktops & Hardware**: KDE Plasma, tiling window managers (i3, bspwm), ASUS ROG tools, NVIDIA/AMD/Intel drivers, KVM/QEMU.
 
 ### 4. Kali Linux
-- **Core Setup**: Preserves `~/cybersec` directory hierarchy and automated dotfiles clone/link from `aadish0day/dotfile`.
+- **Core Setup**: Preserves `~/tool` directory hierarchy and automated dotfiles clone/link from `aadish0day/dotfile`.
 - **Metapackages**: Flexible installation of `kali-linux-large`, `kali-linux-everything`, or `kali-linux-labs`.
 - **Exploit Database**: Automated `searchsploit` database updating.
 - **Docker CE**: Configured from official Docker Debian repositories with rolling codename mapping (`kali-rolling` -> `bookworm`), buildx and compose plugins.

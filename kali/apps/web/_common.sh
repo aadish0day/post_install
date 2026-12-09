@@ -3,11 +3,12 @@
 # Shared helpers for kali/apps/web/*.sh (sourced; not run directly).
 #
 # Design rules:
-#   - tool code lives under $TOOL_BASE (default ~/cybersec), owned by the user
+#   - tool code lives under $TOOL_BASE (default ~/tool), owned by the user
 #   - launchers go in ~/.local/bin (user-owned). We never create root-owned
 #     /usr/local/bin wrappers that exec user-writable code (sudo <tool> would
 #     otherwise run anything the user can write).
 #   - git sources are pinned to a commit; override with <TOOL>_REF=<ref>
+#   - Python tools use isolated venvs; pipx is not used
 # ============================================================================
 
 log() { echo -e "\e[1;34m[INFO]\e[0m $(date '+%H:%M:%S') - $1"; }
@@ -19,7 +20,7 @@ web_init() {
     TARGET_USER="${SUDO_USER:-${USER:-$(id -un)}}"
     TARGET_HOME="$(getent passwd "$TARGET_USER" 2>/dev/null | cut -d: -f6 || true)"
     TARGET_HOME="${TARGET_HOME:-$HOME}"
-    TOOL_BASE="${TOOL_DIR:-$TARGET_HOME/cybersec}"
+    TOOL_BASE="${TOOL_DIR:-$TARGET_HOME/tool}"
     USER_BIN="$TARGET_HOME/.local/bin"
 }
 
@@ -123,10 +124,47 @@ path_hint() {
     esac
 }
 
-# pipx_install_user <spec>
-pipx_install_user() {
-    apt_install pipx git
-    run_as_target pipx ensurepath >/dev/null 2>&1 || true
-    log "Installing $1 via pipx for '$TARGET_USER'..."
-    run_as_target pipx install --force "$1"
+# pip_venv_install <name> <pip-spec>
+# Installs <pip-spec> into an isolated venv at $TOOL_BASE/<name>/venv and
+# exposes its console script as ~/.local/bin/<name>.
+pip_venv_install() {
+    local name="$1" spec="$2"
+    local dir="$TOOL_BASE/$name"
+    apt_install python3 python3-pip python3-venv python3-full
+    run_as_target mkdir -p "$dir"
+    [ -d "$dir/venv" ] || run_as_target python3 -m venv "$dir/venv"
+    run_as_target "$dir/venv/bin/pip" install -q --upgrade pip wheel setuptools >/dev/null 2>&1 || true
+    log "Installing $spec into $dir/venv..."
+    run_as_target "$dir/venv/bin/pip" install -q --upgrade "$spec"
+    if [ ! -x "$dir/venv/bin/$name" ]; then
+        error "Expected console script '$name' was not installed in $dir/venv/bin."
+        return 1
+    fi
+    remove_legacy_wrapper "$name"
+    install_user_wrapper "$name" <<WRAP
+#!/usr/bin/env bash
+exec "$dir/venv/bin/$name" "\$@"
+WRAP
+}
+
+# git_pip_install <name> <url> <ref>
+# Clones <url> at exactly <ref> into $TOOL_BASE/<name>, installs it into a venv,
+# and exposes its console script as ~/.local/bin/<name>.
+git_pip_install() {
+    local name="$1" url="$2" ref="$3"
+    local dir="$TOOL_BASE/$name"
+    apt_install git python3 python3-pip python3-venv python3-full build-essential
+    git_checkout_ref "$url" "$dir" "$ref"
+    setup_venv "$dir"
+    log "Installing $name into $dir/venv..."
+    run_as_target "$dir/venv/bin/pip" install -q -e "$dir"
+    if [ ! -x "$dir/venv/bin/$name" ]; then
+        error "Expected console script '$name' was not installed in $dir/venv/bin."
+        return 1
+    fi
+    remove_legacy_wrapper "$name"
+    install_user_wrapper "$name" <<WRAP
+#!/usr/bin/env bash
+exec "$dir/venv/bin/$name" "\$@"
+WRAP
 }

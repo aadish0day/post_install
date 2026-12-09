@@ -80,7 +80,7 @@ done
 chown -R "$NEW_USER":"$NEW_USER" /home/"$NEW_USER"
 
 # Create common directories
-su - "$NEW_USER" -c "mkdir -p ~/Documents ~/Downloads ~/cybersec ~/Scripts"
+su - "$NEW_USER" -c "mkdir -p ~/Documents ~/Downloads ~/tool ~/Scripts"
 
 # Handle default kali user removal
 if [[ "$KALI_EXISTS" == true ]]; then

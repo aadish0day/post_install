@@ -11,7 +11,8 @@ web_init
 
 REPO="assetnote/kiterunner"
 VERSION="1.0.2"
-INSTALL_DIR="/usr/local/bin"
+INSTALL_DIR="$TOOL_BASE/kiterunner"
+BIN_DIR="$INSTALL_DIR/bin"
 
 echo "=== Installing Kiterunner API Fuzzer on Kali Linux ==="
 
@@ -45,11 +46,20 @@ curl -fsSL -o "$TEMP_DIR/$ARCHIVE_NAME" "https://github.com/${REPO}/releases/dow
 verify_sha256 "$TEMP_DIR/$ARCHIVE_NAME" "$SHA256"
 
 tar -xzf "$TEMP_DIR/$ARCHIVE_NAME" -C "$TEMP_DIR" kr
-sudo install -m 0755 "$TEMP_DIR/kr" "$INSTALL_DIR/kr"
-sudo ln -sf "$INSTALL_DIR/kr" "$INSTALL_DIR/kiterunner"
+run_as_target mkdir -p "$BIN_DIR"
+run_as_target install -m 0755 "$TEMP_DIR/kr" "$BIN_DIR/kr"
+
+remove_legacy_wrapper kr
+remove_legacy_wrapper kiterunner
+install_user_wrapper kr <<WRAP
+#!/usr/bin/env bash
+exec "$BIN_DIR/kr" "\$@"
+WRAP
+run_as_target ln -sf "$USER_BIN/kr" "$USER_BIN/kiterunner"
+path_hint
 
 # Wordlists live with the other tools, owned by the user
-WORDLIST_DIR="$TOOL_BASE/kiterunner/wordlists"
+WORDLIST_DIR="$INSTALL_DIR/wordlists"
 run_as_target mkdir -p "$WORDLIST_DIR"
 if [ ! -f "$WORDLIST_DIR/routes-large.kite" ]; then
     log "Downloading Assetnote routes-large.kite schema (~40MB; no upstream checksum is published)..."
