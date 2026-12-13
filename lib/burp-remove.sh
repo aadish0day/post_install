@@ -12,7 +12,7 @@ if [[ -f "$SCRIPT_DIR/burp-common.sh" ]]; then
     source "$SCRIPT_DIR/burp-common.sh"
 fi
 
-REPO_DIR="${REPO_DIR:-$HOME/Documents/Crack/Burpsuite-Professional}"
+REPO_DIR="${REPO_DIR:-$HOME/Documents/Tool/Burpsuite-Professional}"
 LAUNCHER_PATH="$HOME/.local/bin/burpsuitepro"
 DESKTOP_DIR="$HOME/.local/share/applications"
 DESKTOP_FILE="$DESKTOP_DIR/burpsuitepro.desktop"

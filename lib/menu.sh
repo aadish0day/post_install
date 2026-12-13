@@ -4,7 +4,7 @@
 # kind = toggle | choice | multi | info | action
 # label starting with @ is resolved by menu_label_for.
 
-: "${BURP_STABLE_VERSION:=2026.10.1}"
+: "${BURP_STABLE_VERSION:=2026.12.2}"
 : "${CFG_BURP_CHANNEL:=off}"
 : "${CFG_DEBIAN_SUDO:=true}"
 
@@ -226,7 +226,7 @@ menu_badge_coding() {
 
 menu_badge_burp() {
     if [ "${CFG_SECURITY_BURP:-false}" = true ]; then
-        printf '[v%s]' "${BURP_STABLE_VERSION:-2026.10.1}"
+        printf '[v%s]' "${BURP_STABLE_VERSION:-2026.12.2}"
     else
         printf '[No]'
     fi
@@ -240,9 +240,9 @@ menu_choice_burp() {
 
     local sel=""
     sel=$(ui_menu "Burp Suite Professional" \
-        "Install Burp Suite Professional (tested stable release v${BURP_STABLE_VERSION:-2026.10.1}) or configure CA trust:" \
+        "Install Burp Suite Professional (tested stable release v${BURP_STABLE_VERSION:-2026.12.2}) or configure CA trust:" \
         "$current" \
-        "install" "Install Burp Suite Pro (tested stable v${BURP_STABLE_VERSION:-2026.10.1})" \
+        "install" "Install Burp Suite Pro (tested stable v${BURP_STABLE_VERSION:-2026.12.2})" \
         "off" "Don't install Burp Suite Professional" \
         "trust" "Auto-Trust CA — Install & trust Burp CA certificate now") || return 0
 

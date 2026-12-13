@@ -19,7 +19,7 @@ elif [ -f "$SCRIPT_DIR/../lib/burp-common.sh" ]; then
     source "$SCRIPT_DIR/../lib/burp-common.sh"
 fi
 
-REPO_DIR="${REPO_DIR:-$HOME/Documents/Crack/Burpsuite-Professional}"
+REPO_DIR="${REPO_DIR:-$HOME/Documents/Tool/Burpsuite-Professional}"
 CERT_URL="${CERT_URL:-http://127.0.0.1:8080/cert}"
 TRUST_ALL=false
 

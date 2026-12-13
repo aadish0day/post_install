@@ -7,7 +7,7 @@
     - Detects Java 21+ (PATH, Registry, Program Files).
     - Auto-installs Java 21 via winget (auto-installs winget via window/system/winget_install.ps1 if missing, with silent MSI fallback).
     - Resolves the Burp version: honors -Version or $env:BURP_VERSION if specified,
-      otherwise defaults directly to the tested stable release (v2026.11.3).
+      otherwise defaults directly to the tested stable release (v2026.12.2).
     - Smart caching: skips downloading loader.jar, Jython 2.7.4, JRuby 9.4.9.0, and Burp Suite Pro JAR if valid and matching/newer versions exist.
     - Built-in Jython 2.7.4 & JRuby 9.4.9.0 Standalone: automatically downloads and configures UserConfigPro.json & UserConfig.json for Python & Ruby BApps.
     - Non-destructive updates: backs up older Burp Suite Pro JARs with .bk extension (never deletes them).
@@ -22,7 +22,7 @@
 
 [CmdletBinding()]
 param (
-    [string]$InstallPath = "$env:USERPROFILE\Documents\Crack\Burpsuite-Professional",
+    [string]$InstallPath = "$env:USERPROFILE\Documents\Tool\Burpsuite-Professional",
     [string]$Version,
     [switch]$SkipLaunch,
     [switch]$ForceDownload,
@@ -762,7 +762,7 @@ if (-not $validJava) {
 Write-Host "`n(3/8) Resolving Burp Suite Professional version..." -ForegroundColor Cyan
 $BURP_VERSION = $null
 $isCustomVersion = $false
-$BURP_STABLE_VERSION = "2026.11.3"
+$BURP_STABLE_VERSION = "2026.12.2"
 
 if (-not [string]::IsNullOrWhiteSpace($Version)) {
     $BURP_VERSION = ($Version.Trim() -replace '^v', '')

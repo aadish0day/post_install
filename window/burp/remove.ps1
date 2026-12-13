@@ -14,7 +14,7 @@
 
 [CmdletBinding()]
 param (
-    [string]$InstallPath = "$env:USERPROFILE\Documents\Crack\Burpsuite-Professional",
+    [string]$InstallPath = "$env:USERPROFILE\Documents\Tool\Burpsuite-Professional",
     [switch]$KeepData,
     [switch]$Force
 )
@@ -208,7 +208,7 @@ if (Test-Path $InstallDir) {
     Write-Host "      [OK] Installation directory does not exist." -ForegroundColor Green
 }
 
-# Clean parent Crack directory if it is now empty
+# Clean parent Tool directory if it is now empty
 $parentDir = Split-Path -Parent $InstallDir
 if ((Test-Path $parentDir) -and ((Get-ChildItem -Path $parentDir -Force | Measure-Object).Count -eq 0)) {
     try {

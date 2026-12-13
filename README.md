@@ -81,11 +81,11 @@ If neither `dialog` nor `whiptail` is installed, the installer automatically run
 
 #### Burp Suite Professional
 
-The TUI and the standalone Arch/Kali installers install the tested stable release by default (`v2026.10.1`):
+The TUI and the standalone Arch/Kali installers install the tested stable release by default (`v2026.12.2`):
 
 ```bash
-./kali/apps/burp/install.sh              # installs tested stable release (v2026.10.1)
-./kali/apps/burp/install.sh -v 2026.10.1 # installs specific version
+./kali/apps/burp/install.sh              # installs tested stable release (v2026.12.2)
+./kali/apps/burp/install.sh -v 2026.12.2 # installs specific version
 ```
 
 The tested stable release is installed by default. Use `-v <version>` or `BURP_VERSION=<version>` for an exact version override. `-f` forces a re-download and `--skip-launch` installs without starting Burp.

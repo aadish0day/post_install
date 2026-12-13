@@ -39,21 +39,21 @@ irm "https://raw.githubusercontent.com/aadish0day/post_install/main/window/burp/
 
 ## 🎚️ Tested Stable Version & Version Selection
 
-By default, the installer uses the tested stable release (`2026.11.3`) without prompting:
+By default, the installer uses the tested stable release (`2026.12.2`) without prompting:
 
 ```cmd
-.\install.bat                              # installs tested stable release (2026.11.3)
-.\install.bat -Version 2026.11.3           # pin or specify an exact version
+.\install.bat                              # installs tested stable release (2026.12.2)
+.\install.bat -Version 2026.12.2           # pin or specify an exact version
 ```
 
 Custom versions can be supplied via `-Version <version>` or the `$env:BURP_VERSION` environment variable:
 
 ```powershell
 # Via command-line parameter:
-.\install.ps1 -Version "2026.11.3"
+.\install.ps1 -Version "2026.12.2"
 
 # Via environment variable:
-$env:BURP_VERSION = "2026.11.3"
+$env:BURP_VERSION = "2026.12.2"
 .\install.ps1
 ```
 
@@ -66,7 +66,7 @@ $env:BURP_VERSION = "2026.11.3"
   - If Java 21+ already exists, **skips downloading entirely**.
   - If missing or outdated, automatically downloads and silently installs the official **Microsoft OpenJDK 21 MSI** (with Adoptium and `winget` fallbacks).
 - **Tested Stable Release by Default**:
-  - Automatically downloads and verifies the tested stable release (`2026.11.3`), with support for custom version overrides via `-Version` or `$env:BURP_VERSION`.
+  - Automatically downloads and verifies the tested stable release (`2026.12.2`), with support for custom version overrides via `-Version` or `$env:BURP_VERSION`.
 - **High-Speed `curl.exe` Acceleration & Auto-Resume**:
   - Automatically leverages native Windows `curl.exe` (`C:\Windows\System32\curl.exe`) with HTTP/2 and auto-resume (`-C -`), delivering maximum download speeds for the ~750MB JAR. Falls back smoothly to an optimized 1MB buffered .NET stream reader if needed.
 - **Failover Mirror Redundancy**:
@@ -121,9 +121,9 @@ window/burp/
 
 | Step | Action | Description |
 | :---: | :--- | :--- |
-| **(1/8)** | **Directory Setup** | Creates `%USERPROFILE%\Documents\Crack\Burpsuite-Professional`. |
+| **(1/8)** | **Directory Setup** | Creates `%USERPROFILE%\Documents\Tool\Burpsuite-Professional`. |
 | **(2/8)** | **Java Detection & Setup** | Verifies Java 21+. If missing, silently installs OpenJDK 21 via direct MSI. |
-| **(3/8)** | **Version Resolution** | Defaults directly to tested stable release (`2026.11.3`), or honors `-Version` / `$env:BURP_VERSION` overrides. |
+| **(3/8)** | **Version Resolution** | Defaults directly to tested stable release (`2026.12.2`), or honors `-Version` / `$env:BURP_VERSION` overrides. |
 | **(4/8)** | **Loader Fetch** | Downloads `loader.jar` with integrity verification (> 10 KB). |
 | **(5/8)** | **JAR Download & Smart Caching** | Skips download if existing valid JAR matches or exceeds requested version; backs up older JARs with `.bk` extension (non-destructive) instead of deleting them. |
 | **(6/8)** | **Assets, Jython & Registry** | Copies `.config.ini`, `burp_suite_pro.ico`, downloads `jython-standalone-2.7.4.jar`, configures `UserConfigPro.json` for Python BApps, and pre-seeds JRE warning suppression flags in Windows Java Preferences registry. |
@@ -171,7 +171,7 @@ burpsuitepro -h
 After installation, your files reside in:
 
 ```text
-C:\Users\<Username>\Documents\Crack\Burpsuite-Professional\
+C:\Users\<Username>\Documents\Tool\Burpsuite-Professional\
 ├── .config.ini
 ├── burp_suite_pro.ico
 ├── loader.jar
@@ -204,13 +204,13 @@ To reinstall or update the JAR without launching the application at the end:
 ```
 
 ### Specifying a Custom Version
-By default, the installer uses the tested stable release (`2026.11.3`). To install or pin a custom version:
+By default, the installer uses the tested stable release (`2026.12.2`). To install or pin a custom version:
 ```powershell
 # Using the -Version parameter
-.\install.ps1 -Version "2026.11.3"
+.\install.ps1 -Version "2026.12.2"
 
 # Or using the BURP_VERSION environment variable
-$env:BURP_VERSION = "2026.11.3"
+$env:BURP_VERSION = "2026.12.2"
 .\install.ps1
 ```
 

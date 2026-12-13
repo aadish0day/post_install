@@ -14,7 +14,7 @@ elif [[ -n "${ROOT_DIR:-}" && -f "$ROOT_DIR/lib/burp-common.sh" ]]; then
     source "$ROOT_DIR/lib/burp-common.sh"
 fi
 
-BURP_STABLE_VERSION="${DEFAULT_BURP_VER:-2026.11.3}"
+BURP_STABLE_VERSION="${DEFAULT_BURP_VER:-2026.12.2}"
 REPO_DIR="${REPO_DIR:-$HOME/Documents/Tool/Burpsuite-Professional}"
 JYTHON_URL="https://repo1.maven.org/maven2/org/python/jython-standalone/2.7.4/jython-standalone-2.7.4.jar"
 JYTHON_JAR="jython-standalone-2.7.4.jar"
@@ -339,7 +339,7 @@ Usage: install.sh [OPTIONS] [VERSION]
 Install Burp Suite Professional.
 
 Options:
-  -v, --version <ver>   Install an exact version (e.g. 2026.10.1)
+  -v, --version <ver>   Install an exact version (e.g. 2026.12.2)
   -f, --force           Re-download even if files already exist
       --skip-launch     Install without launching Burp Suite
   -h, --help            Show this help and exit
@@ -885,7 +885,7 @@ Burp Suite Native Arguments:
                            Fully qualified name of locally-developed extension class
 
 Environment Variables:
-  BURP_JAR                 Path or filename of Burp JAR to run (e.g. BURP_JAR=burpsuite_pro_v2026.11.jar)
+  BURP_JAR                 Path or filename of Burp JAR to run (e.g. BURP_JAR=burpsuite_pro_v2026.12.jar)
   BURP_MAX_RAM             Maximum Java heap memory (e.g. 8g, 8192m, 60%, or -Xmx8g; defaults to 50% RAM)
                            (Also respects BURP_MEMORY or BURP_RAM)
   BURP_GC                  Garbage collector override: ZGC, G1, Parallel, Shenandoah, or none (default: G1)
