@@ -77,6 +77,8 @@ distro_install_deps() {
     command -v certutil &>/dev/null || missing_tools+=(libnss3-tools)
     command -v rsvg-convert &>/dev/null || missing_tools+=(librsvg2-bin)
     command -v update-desktop-database &>/dev/null || missing_tools+=(desktop-file-utils)
+    # python3 is required by the shared installer to configure Jython/JRuby extender paths
+    { command -v python3 &>/dev/null || command -v python &>/dev/null; } || missing_tools+=(python3)
 
     if [ ${#missing_tools[@]} -gt 0 ]; then
         if [ "$installer" = "nala" ]; then

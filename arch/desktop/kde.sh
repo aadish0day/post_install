@@ -8,7 +8,7 @@ set -euo pipefail
 # List of KDE Plasma desktop environment packages
 kde_plasma_packages=(
     plasma-meta plasma-camera
-    rsync elisa gwenview kamoso okular wl-clipboard qt6-tools
+    rsync elisa gwenview okular wl-clipboard qt6-tools
     mesa libva-utils vulkan-tools sshfs kdeconnect bluez bluez-utils
     kclock
     # KDE specific apps

@@ -88,6 +88,16 @@ build_plan_fedora() {
         fi
     fi
 
+    # tiling.sh configures the touchpad itself; run it separately for every other desktop
+    case "${CFG_DESKTOP:-none}" in
+    i3 | bspwm | tiling | both) ;;
+    *)
+        if [ "${CFG_TOUCHPAD:-false}" = true ] && [ -f "$distro_dir/hardware/touchpad.sh" ]; then
+            plan_add "Configure Touchpad (fedora/hardware/touchpad.sh)" run_module "fedora/hardware/touchpad.sh"
+        fi
+        ;;
+    esac
+
     if [ "${CFG_KVM:-false}" = true ] && [ -f "$distro_dir/virt/kvm-qemu.sh" ]; then
         plan_add "Setup KVM, QEMU & virt-manager (fedora/virt/kvm-qemu.sh)" run_module "fedora/virt/kvm-qemu.sh"
     fi

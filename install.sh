@@ -21,6 +21,11 @@ trap cleanup_on_exit EXIT
 trap 'echo; cleanup_on_exit; exit 130' INT
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ORIG_ARGS=("$@")
+EARLY_DRY_RUN=false
+for _a in "$@"; do
+    case "$_a" in --dry-run | -d) EARLY_DRY_RUN=true ;; esac
+done
 # shellcheck source=lib/common.sh
 source "$SCRIPT_DIR/lib/common.sh"
 # shellcheck source=lib/ui.sh
@@ -93,7 +98,8 @@ ensure_script() {
 
 if [ -z "${POST_INSTALL_LOGGED:-}" ]; then
     export POST_INSTALL_LOGGED=1 POST_INSTALL_LOG_FILE="$LOG_FILE"
-    ensure_script || true
+    # Dry-run must be side-effect free: never install util-linux for it.
+    [ "$EARLY_DRY_RUN" = true ] || ensure_script || true
     if command -v script &>/dev/null; then
         ORIG_TTY=no
         if [ -t 0 ] && [ -t 1 ]; then
@@ -116,12 +122,8 @@ if [ -z "${POST_INSTALL_LOGGED:-}" ]; then
     fi
 fi
 
-# Symlink latest log and banner
-if [ -L /tmp/post-install-latest.log ] || [ -f /tmp/post-install-latest.log ]; then
-    rm -f /tmp/post-install-latest.log 2>/dev/null || ${SUDO:-sudo} rm -f /tmp/post-install-latest.log 2>/dev/null || true
-fi
-ln -sf "$LOG_FILE" /tmp/post-install-latest.log 2>/dev/null || ${SUDO:-sudo} ln -sf "$LOG_FILE" /tmp/post-install-latest.log 2>/dev/null || true
-chmod 666 /tmp/post-install-latest.log 2>/dev/null || ${SUDO:-sudo} chmod 666 /tmp/post-install-latest.log 2>/dev/null || true
+# Symlink latest log (best effort: a convenience link never justifies sudo) and banner
+ln -sf "$LOG_FILE" /tmp/post-install-latest.log 2>/dev/null || true
 printf '==> Session start: %s | args: %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "${*:-none}"
 printf '==> Full log: %s\n' "$LOG_FILE"
 
@@ -250,10 +252,15 @@ set_distro_defaults() {
     if [ "$TARGET_DISTRO" = "arch" ] || [ "$TARGET_DISTRO" = "debian" ] || [ "$TARGET_DISTRO" = "fedora" ]; then
         CFG_ASUS="$IS_ASUS"
         CFG_AMD_GPU="$HAS_AMD_GPU"
-        if [ "$CPU_VENDOR" = "AMD" ]; then CFG_AMD_GPU=true; fi
         CFG_INTEL_GPU="$HAS_INTEL_GPU"
-        if [ "$CPU_VENDOR" = "Intel" ]; then CFG_INTEL_GPU=true; fi
         CFG_NVIDIA_GPU="$HAS_NVIDIA_GPU"
+        # CPU vendor only enables the vendor module when lspci found no GPU, or on
+        # debian/fedora, whose amd.sh/intel.sh install CPU microcode and gate the GPU
+        # stack on lspci themselves. arch/amd.sh needs an AMD GPU too, so arch stays lspci-only.
+        if [ "$HAS_AMD_GPU$HAS_INTEL_GPU$HAS_NVIDIA_GPU" = falsefalsefalse ] || [ "$TARGET_DISTRO" != "arch" ]; then
+            if [ "$CPU_VENDOR" = "AMD" ]; then CFG_AMD_GPU=true; fi
+            if [ "$CPU_VENDOR" = "Intel" ]; then CFG_INTEL_GPU=true; fi
+        fi
     else
         CFG_ASUS=false
         CFG_AMD_GPU=false
@@ -367,11 +374,18 @@ run_execution_plan() {
                     log_warn "Sudo is not configured for user $USER. Launching debian/system/sudo.sh..."
                     if "$SCRIPT_DIR/debian/system/sudo.sh" "$USER"; then
                         log_info "Re-checking sudo credentials..."
-                        exec sudo bash "$0" "$@"
                     fi
                 fi
-                log_error "Failed to acquire sudo credentials."
-                return 1
+                # sudo.sh adds a sudoers.d entry (usually effective now) and the sudo group (next login).
+                if ! sudo -v; then
+                    log_error "Failed to acquire sudo credentials."
+                    if [ "$TARGET_DISTRO" = "debian" ]; then
+                        local rerun="./install.sh"
+                        [ ${#ORIG_ARGS[@]} -gt 0 ] && rerun+="$(printf ' %q' "${ORIG_ARGS[@]}")"
+                        log_warn "If sudo was just configured, log out and back in (or run 'newgrp sudo'), then rerun: $rerun"
+                    fi
+                    return 1
+                fi
             fi
         fi
         keep_sudo_alive() {
@@ -502,11 +516,16 @@ STRICT_MODE=false
 for ((arg_idx = 1; arg_idx <= $#; arg_idx++)); do
     if [ "${!arg_idx}" = "--distro" ]; then
         next_idx=$((arg_idx + 1))
-        if [ $next_idx -le $# ]; then
-            TARGET_DISTRO="${!next_idx}"
-            set_distro_defaults
-            break
-        fi
+        case "${!next_idx:-}" in
+        arch | debian | fedora | kali | termux) ;;
+        *)
+            log_error "--distro requires one of: arch debian fedora kali termux"
+            exit 2
+            ;;
+        esac
+        TARGET_DISTRO="${!next_idx}"
+        set_distro_defaults
+        break
     fi
 done
 
@@ -532,6 +551,13 @@ while [[ $# -gt 0 ]]; do
         shift 2
         ;;
     --desktop)
+        case "${2:-}" in
+        kde | i3 | bspwm | tiling | both | none) ;;
+        *)
+            log_error "--desktop requires one of: kde i3 bspwm tiling both none"
+            exit 2
+            ;;
+        esac
         CFG_DESKTOP="$2"
         shift 2
         ;;

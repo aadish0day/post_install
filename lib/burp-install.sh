@@ -15,7 +15,7 @@ elif [[ -n "${ROOT_DIR:-}" && -f "$ROOT_DIR/lib/burp-common.sh" ]]; then
 fi
 
 BURP_STABLE_VERSION="${DEFAULT_BURP_VER:-2026.11.3}"
-REPO_DIR="${REPO_DIR:-$HOME/Documents/Crack/Burpsuite-Professional}"
+REPO_DIR="${REPO_DIR:-$HOME/Documents/Tool/Burpsuite-Professional}"
 JYTHON_URL="https://repo1.maven.org/maven2/org/python/jython-standalone/2.7.4/jython-standalone-2.7.4.jar"
 JYTHON_JAR="jython-standalone-2.7.4.jar"
 JYTHON_FILE="$REPO_DIR/$JYTHON_JAR"
@@ -851,7 +851,6 @@ Usage: burpsuitepro [OPTIONS] [BURP_ARGUMENTS...]
        burpsuitepro [PROJECT_FILE.burp]
 
 Wrapper Options:
-  -k, --keygen             Launch the key loader / keygen (loader.jar)
   -v, --version            Display Burp Suite & Java runtime version information
       --burp-version       Query Burp Suite JAR directly for version details
   -p, --path               Display Burp Suite installation directory path
@@ -916,10 +915,6 @@ HLP
         --burp-version)
             DO_BURP_VERSION=true
             shift
-            ;;
-        -k|--keygen)
-            echo "Starting Burp Suite Keygen / Loader..."
-            exec "\$JAVA_BIN" -jar "\$REPO_DIR/loader.jar"
             ;;
         -p|--path)
             echo "\$REPO_DIR"
@@ -1427,9 +1422,20 @@ EOF
         extension_warnings+=("JRuby Standalone $JRUBY_VERSION (Ruby extensions unavailable)")
     fi
 
-    if [[ (-f "$JYTHON_FILE" && $(get_file_size "$JYTHON_FILE") -gt $min_jython_size) || (-f "$JRUBY_FILE" && $(get_file_size "$JRUBY_FILE") -gt $min_jruby_size) ]]; then
+    # Resolve a Python interpreter; the extender-path config below needs one.
+    local burp_py=""
+    if command -v python3 &>/dev/null; then
+        burp_py="python3"
+    elif command -v python &>/dev/null; then
+        burp_py="python"
+    fi
+
+    if [[ -z "$burp_py" ]]; then
+        echo "[!] Warning: no python3/python found; skipping automatic Jython/JRuby extender configuration." >&2
+        extension_warnings+=("Python interpreter missing (Jython/JRuby extender paths not auto-configured)")
+    elif [[ (-f "$JYTHON_FILE" && $(get_file_size "$JYTHON_FILE") -gt $min_jython_size) || (-f "$JRUBY_FILE" && $(get_file_size "$JRUBY_FILE") -gt $min_jruby_size) ]]; then
         echo "Configuring Burp Suite User Config for Jython & JRuby..."
-        python3 - "$JYTHON_FILE" "$JRUBY_FILE" <<'PYEOF'
+        "$burp_py" - "$JYTHON_FILE" "$JRUBY_FILE" <<'PYEOF'
 import json, os, sys
 jython_path = sys.argv[1]
 jruby_path = sys.argv[2]
@@ -1486,12 +1492,7 @@ MimeType=application/x-burp-project;
 Categories=Network;Security;Development;WebDevelopment;
 Keywords=burp;suite;pro;web;security;scanner;
 Path=$REPO_DIR
-Actions=Keygen;TrustCA;
-
-[Desktop Action Keygen]
-Name=Burp Suite Pro Keygen / Loader
-Exec=$launcher_path -k
-Icon=burpsuitepro
+Actions=TrustCA;
 
 [Desktop Action TrustCA]
 Name=Trust Burp CA Certificate

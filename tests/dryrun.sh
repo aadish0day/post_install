@@ -20,6 +20,16 @@ done
 DISTROS=(arch debian fedora kali termux)
 FAILED=0
 
+# Extra app scripts are run with bash; a foreign shebang means a misnamed file
+for f in {arch,debian,fedora,kali,termux}/apps/*.sh; do
+    [ -f "$f" ] || continue
+    first="$(head -n1 "$f")"
+    if [[ "$first" == '#!'* ]] && ! grep -Eq '^#!.*[/ ](ba)?sh([[:space:]]|$)' <<<"$first"; then
+        echo "[FAIL] $f has a non-bash shebang: $first"
+        FAILED=1
+    fi
+done
+
 for d in "${DISTROS[@]}"; do
     echo "[TEST] Running dry-run for distro: $d"
     OUTPUT_FILE="$(mktemp)"

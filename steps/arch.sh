@@ -12,14 +12,8 @@ arch_kernel_headers() {
     esac
 }
 
-arch_ensure_multilib() {
-    if [ "${DRY_RUN_MODE:-false}" = true ]; then return 0; fi
-    if [ -f /etc/pacman.conf ] && ! grep -q "^\[multilib\]" /etc/pacman.conf; then
-        log "Enabling multilib repository in /etc/pacman.conf..."
-        sudo sed -i '/\[multilib\]/,/Include/s/^[#;]//' /etc/pacman.conf
-        sudo pacman -Syu --noconfirm || return 1
-    fi
-}
+# shellcheck source=lib/arch-multilib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/arch-multilib.sh"
 
 step_arch_aur_helper() {
     local choice="${1:-paru}"
@@ -117,14 +111,14 @@ step_arch_mirrors() {
         fi
     fi
 
-    arch_ensure_multilib || return 1
+    ensure_multilib || return 1
     log "Synchronizing package databases with updated mirrors..."
     sudo pacman -Syu --noconfirm
 }
 
 step_arch_base_pkgs() {
     if [ "${DRY_RUN_MODE:-false}" = true ]; then return 0; fi
-    arch_ensure_multilib || return 1
+    ensure_multilib || return 1
     local base_file="${SCRIPT_DIR:-.}/arch/packages.txt"
     local pkgs=()
     local kheaders
@@ -360,14 +354,10 @@ build_plan_arch() {
 
     if [ "${CFG_INTEL_GPU:-false}" = true ] && [ -f "$distro_dir/hardware/gpu/intel.sh" ]; then
         plan_add "Intel CPU/GPU Drivers (arch/hardware/gpu/intel.sh)" run_module "arch/hardware/gpu/intel.sh"
-    elif [ "${CFG_INTEL_GPU:-false}" = true ]; then
-        warn "arch/hardware/gpu/intel.sh does not exist yet; skipping Intel drivers."
     fi
 
     if [ "${CFG_NVIDIA_GPU:-false}" = true ] && [ -f "$distro_dir/hardware/gpu/nvidia.sh" ]; then
         plan_add "NVIDIA GPU Drivers (arch/hardware/gpu/nvidia.sh)" run_module "arch/hardware/gpu/nvidia.sh"
-    elif [ "${CFG_NVIDIA_GPU:-false}" = true ]; then
-        warn "arch/hardware/gpu/nvidia.sh does not exist yet; skipping NVIDIA drivers."
     fi
 
     if [ "${CFG_ASUS:-false}" = true ] && [ -f "$distro_dir/hardware/asus.sh" ]; then

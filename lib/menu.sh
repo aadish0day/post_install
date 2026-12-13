@@ -45,11 +45,13 @@ declare -A MENU_ORDER=(
 )
 
 # Catalogs: tag|label|var_or_target|guard
+# guard: empty/all, arch, nonarch, a distro list, or file:<path under $TARGET_DISTRO/>
 CATALOG_HARDWARE=(
-    "asus|ASUS ROG Tools & Fan Curves ({D}/hardware/asus.sh)|CFG_ASUS|"
-    "amd|AMD CPU/GPU Drivers & Optimization ({D}/hardware/gpu/amd.sh)|CFG_AMD_GPU|"
-    "intel|Intel CPU/GPU Drivers ({D}/hardware/gpu/intel.sh)|CFG_INTEL_GPU|"
-    "nvidia|NVIDIA GPU Drivers ({D}/hardware/gpu/nvidia.sh)|CFG_NVIDIA_GPU|"
+    "asus|ASUS ROG Tools & Fan Curves ({D}/hardware/asus.sh)|CFG_ASUS|file:hardware/asus.sh"
+    "amd|AMD CPU/GPU Drivers & Optimization ({D}/hardware/gpu/amd.sh)|CFG_AMD_GPU|file:hardware/gpu/amd.sh"
+    "intel|Intel CPU/GPU Drivers ({D}/hardware/gpu/intel.sh)|CFG_INTEL_GPU|file:hardware/gpu/intel.sh"
+    "nvidia|NVIDIA GPU Drivers ({D}/hardware/gpu/nvidia.sh)|CFG_NVIDIA_GPU|file:hardware/gpu/nvidia.sh"
+    "touchpad|X11 Precision Touchpad, libinput ({D}/hardware/touchpad.sh)|CFG_TOUCHPAD|file:hardware/touchpad.sh"
 )
 CATALOG_VIRT=(
     "kvm|KVM / QEMU & virt-manager (libvirtd network)|CFG_KVM|"
@@ -432,6 +434,7 @@ menu_catalog_visible() {
     all) return 0 ;;
     arch) [ "$TARGET_DISTRO" = "arch" ] ;;
     nonarch) [ "$TARGET_DISTRO" != "arch" ] ;;
+    file:*) [ -f "$SCRIPT_DIR/$TARGET_DISTRO/${guard#file:}" ] ;;
     *)
         [[ " $guard " =~ [[:space:]]${TARGET_DISTRO}[[:space:]] ]]
         ;;
@@ -513,6 +516,7 @@ menu_multi_hardware() {
         amd) CFG_AMD_GPU=true ;;
         intel) CFG_INTEL_GPU=true ;;
         nvidia) CFG_NVIDIA_GPU=true ;;
+        touchpad) CFG_TOUCHPAD=true ;;
         esac
     done <<<"$sel"
 

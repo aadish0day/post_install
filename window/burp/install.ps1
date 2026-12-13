@@ -34,6 +34,9 @@ param (
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'Continue'
 
+# -Update is a convenience alias: force a fresh re-download of the resolved version.
+if ($Update) { $ForceDownload = $true }
+
 # Automatically set execution policy to Bypass for current process
 try {
     Set-ExecutionPolicy -ExecutionPolicy Bypass -Scope Process -Force -ErrorAction SilentlyContinue
@@ -275,6 +278,7 @@ function Install-BurpTrustedCA {
         }
     }
 
+    $selectedIndices = @()
     if ($detectedBrowsers.Count -gt 0) {
         $isInteractive = $false
         try {
@@ -874,7 +878,7 @@ if (-not $ForceDownload) {
                 $existingVersion = $highestJar.BaseName -replace '^burpsuite_pro_v', ''
                 $cmp = Compare-VersionStrings -v1 $existingVersion -v2 $BURP_VERSION
 
-                if ($cmp -ge 0) {
+                if (($cmp -ge 0) -and (-not $isCustomVersion)) {
                     $jarSizeMb = [math]::Round($highestJar.Length / 1MB, 1)
                     if ($cmp -eq 0) {
                         Write-Host "      [OK] Existing version ($existingVersion, $jarSizeMb MB) matches requested version ($BURP_VERSION). Skipping download." -ForegroundColor Green
@@ -885,6 +889,8 @@ if (-not $ForceDownload) {
                     $BURP_VERSION = $existingVersion
                     $JarName = $highestJar.Name
                     $TargetJar = $highestJar.FullName
+                } elseif ($isCustomVersion) {
+                    Write-Host "      [*] Version $BURP_VERSION was explicitly requested (installed: $existingVersion). Installing the requested version..." -ForegroundColor Yellow
                 } else {
                     Write-Host "      [*] Found older version ($existingVersion). Upgrading to requested version ($BURP_VERSION)..." -ForegroundColor Yellow
                 }
@@ -902,7 +908,13 @@ if (-not $skipDownload) {
     $tempTarget = "$TargetJar.tmp"
 
     Write-Host "      Downloading $JarName (~700MB)..." -ForegroundColor Yellow
-    Download-FileWithProgress -Url $DownloadUrl -OutputFile $tempTarget -Description "Downloading Burp Suite Professional $BURP_VERSION" -MinSize 104857600
+    try {
+        Download-FileWithProgress -Url $DownloadUrl -OutputFile $tempTarget -Description "Downloading Burp Suite Professional $BURP_VERSION" -MinSize 104857600
+    } catch {
+        if (Test-Path $tempTarget) { Remove-Item -Path $tempTarget -Force -ErrorAction SilentlyContinue }
+        Write-Error "ERROR: Burp Suite JAR download failed: $($_.Exception.Message)"
+        exit 1
+    }
 
     # Validate downloaded JAR integrity (> 100MB) before overwriting target
     if ((Test-Path $tempTarget) -and ((Get-Item $tempTarget).Length -gt 100MB)) {
@@ -1467,6 +1479,7 @@ $TrustCaLines = @(
     "    }",
     "}",
     "",
+    "`$selectedIndices = @()",
     "if (`$detectedBrowsers.Count -gt 0) {",
     "    `$isInteractive = `$false",
     "    try {",

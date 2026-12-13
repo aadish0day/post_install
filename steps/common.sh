@@ -70,6 +70,8 @@ append_extra_scripts() {
     local extra stem is_managed m
     for extra in "$apps_dir"/*.sh; do
         [ -f "$extra" ] || continue
+        # run_module uses bash; skip scripts with a non-bash/sh shebang
+        head -n1 "$extra" | grep -q '^#!' && ! head -n1 "$extra" | grep -Eq '^#!.*[/ ](ba)?sh([[:space:]]|$)' && continue
         stem="$(basename "$extra" .sh)"
         is_managed=false
         for m in "${PLAN_MANAGED_APPS[@]}"; do

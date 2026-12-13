@@ -107,7 +107,7 @@ build_plan_debian() {
     fi
 
     if [ "${CFG_ASUS:-false}" = true ] && [ -f "$distro_dir/hardware/asus.sh" ]; then
-        plan_add "Configure ASUS ROG Tools (debian/hardware/asus.sh)" run_module "debian/hardware/asus.sh" "${CFG_ASUS_LIMIT:-80}"
+        plan_add "Configure ASUS ROG Tools (debian/hardware/asus.sh)" run_module "debian/hardware/asus.sh" "${CFG_ASUS_LIMIT:-85}"
     fi
 
     if [ "${CFG_DESKTOP:-none}" = "kde" ] && [ -f "$distro_dir/desktop/kde.sh" ]; then
@@ -121,6 +121,16 @@ build_plan_debian() {
             plan_add "Install X11 Tiling Window Managers (debian/desktop/tiling.sh both)" run_module "debian/desktop/tiling.sh" "both"
         fi
     fi
+
+    # tiling.sh configures the touchpad itself; run it separately for every other desktop
+    case "${CFG_DESKTOP:-none}" in
+    i3 | bspwm | tiling | both) ;;
+    *)
+        if [ "${CFG_TOUCHPAD:-false}" = true ] && [ -f "$distro_dir/hardware/touchpad.sh" ]; then
+            plan_add "Configure Touchpad (debian/hardware/touchpad.sh)" run_module "debian/hardware/touchpad.sh"
+        fi
+        ;;
+    esac
 
     if [ "${CFG_DESKTOP:-none}" != "none" ] && [ -f "$distro_dir/desktop/theme.sh" ]; then
         plan_add "Configure Desktop Theme and Fonts (debian/desktop/theme.sh)" run_module "debian/desktop/theme.sh"

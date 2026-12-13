@@ -260,7 +260,7 @@ When `--strict` is passed:
 Configuration is managed via declarative Bash `.conf` files in `profiles/`:
 
 - `profiles/_base.conf`: Sets core defaults common to all targets (`CFG_DESKTOP`, `CFG_DOCKER`, `CFG_GAMING`, `CFG_CODING_TOOLS`, `CFG_PROD_APPS`, `CFG_NVIM_REPO`, etc.).
-- `profiles/<distro>.conf`: Overrides specific defaults for the selected distribution (e.g., `CFG_AUR="paru"` and `CFG_MIRRORS=true` for Arch; `CFG_KALI_META="large"` for Kali).
+- `profiles/<distro>.conf`: Sourced after `_base.conf`; holds only what differs for that distribution (e.g. `DISTRO_NAME`, `CFG_MIRROR_COUNTRIES` for Arch, `CFG_DEBIAN_SUDO=true` for Debian).
 
 Hardware auto-detection overrides profile defaults dynamically (e.g. `CFG_AMD_GPU=true` when an AMD graphics card is detected).
 
