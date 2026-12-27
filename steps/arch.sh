@@ -143,6 +143,18 @@ step_arch_base_pkgs() {
     fi
 }
 
+step_arch_ansifilter() {
+    if [ "${DRY_RUN_MODE:-false}" = true ]; then return 0; fi
+    if command -v ansifilter &>/dev/null; then return 0; fi
+    local aur
+    aur="$(aur_cmd)"
+    if [ -z "$aur" ]; then
+        warn "No AUR helper found; skipping ansifilter (required for clean tmux-logging output)."
+        return 0
+    fi
+    "$aur" -S --needed --noconfirm ansifilter || warn "Failed to install ansifilter from AUR."
+}
+
 step_arch_coding() {
     if [ "${DRY_RUN_MODE:-false}" = true ]; then return 0; fi
     local pacman_pkgs=()
@@ -342,6 +354,10 @@ build_plan_arch() {
         plan_add "Install Paru AUR Helper (arch/apps/paru.sh)" step_arch_aur_helper "paru"
     elif [ "$effective_aur" = "yay" ]; then
         plan_add "Install Yay AUR Helper (arch/apps/yay.sh)" step_arch_aur_helper "yay"
+    fi
+
+    if [ "$effective_aur" != "none" ]; then
+        plan_add "Install ansifilter (AUR, for tmux-logging)" step_arch_ansifilter
     fi
 
     if [ "${CFG_AMD_GPU:-false}" = true ] && [ -f "$distro_dir/hardware/gpu/amd.sh" ]; then

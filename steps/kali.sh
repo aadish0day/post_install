@@ -20,7 +20,7 @@ step_kali_core() {
     fi
     sudo env DEBIAN_FRONTEND=noninteractive apt-get "${apt_opts[@]}" full-upgrade || return 1
 
-    local pkgs=(git git-lfs stow zsh tmux curl wget vim fzf zoxide lsd trash-cli htop starship nodejs npm neovim)
+    local pkgs=(git git-lfs stow zsh tmux ansifilter curl wget vim fzf zoxide lsd trash-cli htop starship nodejs npm neovim)
     # open-vm-tools only makes sense on VMware guests
     if [ "$(systemd-detect-virt 2>/dev/null || true)" = "vmware" ]; then
         pkgs+=(open-vm-tools)
