@@ -76,10 +76,6 @@ build_plan_kali() {
         plan_add "Create Pentest User (kali/system/user.sh, interactive)" run_module "kali/system/user.sh"
     fi
 
-    if [ "${CFG_KALI_WIFI:-false}" = true ] && [ -f "$distro_dir/hardware/wifi.sh" ]; then
-        plan_add "Install Realtek RTL88xxAU WiFi Driver (kali/hardware/wifi.sh)" run_module "kali/hardware/wifi.sh"
-    fi
-
     if [ "${CFG_DOCKER:-false}" = true ] && [ -f "$distro_dir/apps/docker.sh" ]; then
         plan_add "Install Docker CE on Kali (kali/apps/docker.sh)" run_module "kali/apps/docker.sh"
 

@@ -295,7 +295,6 @@ Hardware auto-detection overrides profile defaults dynamically (e.g. `CFG_AMD_GP
 - **Metapackages**: Flexible installation of `kali-linux-large`, `kali-linux-everything`, or `kali-linux-labs`.
 - **Exploit Database**: Automated `searchsploit` database updating.
 - **Docker CE**: Configured from official Docker Debian repositories with rolling codename mapping (`kali-rolling` -> `bookworm`), buildx and compose plugins.
-- **WiFi Drivers**: Realtek RTL8821AU/RTL8812AU setup via morrownr's GitHub repository with automated fallback to Kali's official `realtek-rtl88xxau-dkms` package.
 
 ### 5. Android Termux
 - **Core Environment**: Package updates and terminal productivity suite (`git`, `tmux`, `zsh`, `neovim`, `starship`, `zoxide`, `lsd`).

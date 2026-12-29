@@ -25,7 +25,6 @@ MENU_ROWS=(
     "aur|AUR Helper Selection|choice|CFG_AUR|arch|menu_badge_aur"
     "mirrors|Mirror Optimization (Reflector)|toggle|CFG_MIRRORS|arch|menu_badge_mirrors"
     "kali_meta|Kali Metapackages|choice|CFG_KALI_META|kali|menu_badge_kali_meta"
-    "wifi|Realtek RTL88xxAU WiFi Driver (8811/8812/8821AU)|toggle|CFG_KALI_WIFI|kali|menu_badge_wifi"
     "webtools|Web Pentest Tools (arjun, caido, ghauri, jwt_tool, ...)|toggle|CFG_KALI_WEBTOOLS|kali|menu_badge_webtools"
     "searchsploit|Update SearchSploit Exploit DB|toggle|CFG_KALI_SEARCHSPLOIT|kali|menu_badge_searchsploit"
     "advcpmv|Advanced Copy (advcpmv progress bar)|toggle|CFG_ADVCPMV|kali|menu_badge_advcpmv"
@@ -393,10 +392,6 @@ menu_badge_mirrors() {
 
 menu_badge_kali_meta() {
     printf '[%s]' "$CFG_KALI_META"
-}
-
-menu_badge_wifi() {
-    if [ "$CFG_KALI_WIFI" = true ]; then printf '[Yes]'; else printf '[No]'; fi
 }
 
 menu_badge_webtools() {
