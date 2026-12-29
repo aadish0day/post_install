@@ -92,7 +92,7 @@ install_localsend() {
 }
 
 app_wanted() {
-    [ -z "${PROD_APPS:-}" ] || [[ " ${PROD_APPS} " =~ " $1 " ]]
+    [ -z "${PROD_APPS:-}" ] || [[ " ${PROD_APPS} " == *" $1 "* ]]
 }
 
 app_wanted "ani_cli" && try_install "ani-cli" ani-cli ani-cli-bin fallback_anicli

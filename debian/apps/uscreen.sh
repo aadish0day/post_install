@@ -26,6 +26,9 @@ USCREEN_REPO="majmichu1/UScreen"
 FORCE=0
 CHECK=0
 DO_APK=1
+if [ "${SIMULATE:-0}" = "1" ] || [ "${DRY_RUN_MODE:-false}" = true ]; then
+    CHECK=1
+fi
 for arg in "$@"; do
     case "$arg" in
     --force) FORCE=1 ;;
