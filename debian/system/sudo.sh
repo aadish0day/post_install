@@ -28,7 +28,7 @@ CALLING_USER="${1:-${SUDO_USER:-$(logname 2>/dev/null || id -un)}}"
 
 if [ "$CURRENT_UID" -ne 0 ]; then
     # Test if current user already has sudo working
-    if command -v sudo >/dev/null 2>&1 && sudo -v 2>/dev/null; then
+    if command -v sudo >/dev/null 2>&1 && { sudo -n true 2>/dev/null || sudo -v 2>/dev/null; }; then
         exec sudo bash "$0" "$CALLING_USER"
     fi
 

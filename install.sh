@@ -369,7 +369,7 @@ run_execution_plan() {
     if [ "$TARGET_DISTRO" != "termux" ]; then
         if [ "$(id -u)" -ne 0 ]; then
             log_info "Acquiring sudo credentials for installation..."
-            if ! sudo -v; then
+            if ! sudo -n true 2>/dev/null && ! sudo -v; then
                 if [ "$TARGET_DISTRO" = "debian" ] && [ -f "$SCRIPT_DIR/debian/system/sudo.sh" ]; then
                     log_warn "Sudo is not configured for user $USER. Launching debian/system/sudo.sh..."
                     if "$SCRIPT_DIR/debian/system/sudo.sh" "$USER"; then
@@ -377,7 +377,7 @@ run_execution_plan() {
                     fi
                 fi
                 # sudo.sh adds a sudoers.d entry (usually effective now) and the sudo group (next login).
-                if ! sudo -v; then
+                if ! sudo -n true 2>/dev/null && ! sudo -v; then
                     log_error "Failed to acquire sudo credentials."
                     if [ "$TARGET_DISTRO" = "debian" ]; then
                         local rerun="./install.sh"
