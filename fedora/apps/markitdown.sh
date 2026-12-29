@@ -18,7 +18,8 @@ dnf_install python3 python3-pip ffmpeg
 swap_ffmpeg
 
 log "Installing MarkItDown with all format extras and OCR plugin via uv tool..."
-uv_tool_install --with markitdown-ocr --with openai "markitdown[all]"
+# Pin Python 3.13 because onnxruntime lacks CPython 3.15+ wheels (Fedora 45+)
+uv_tool_install --python 3.13 --with markitdown-ocr --with openai "markitdown[all]"
 
 if command -v markitdown &>/dev/null; then
     log "MarkItDown installed: $(markitdown --version 2>/dev/null || echo 'ready')"

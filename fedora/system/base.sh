@@ -54,7 +54,8 @@ swap_ffmpeg
 
 # Python CLI tools (AUR gallery-dl / markitdown-bin equivalents)
 uv_tool_install gallery-dl
-uv_tool_install --with markitdown-ocr --with openai "markitdown[all]"
+# Pin Python 3.13 because onnxruntime lacks CPython 3.15+ wheels (Fedora 45+)
+uv_tool_install --python 3.13 --with markitdown-ocr --with openai "markitdown[all]"
 
 if command -v git &>/dev/null && command -v git-lfs &>/dev/null && ! is_simulate; then
     log "Initializing Git LFS..."

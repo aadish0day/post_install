@@ -352,13 +352,19 @@ ensure_uv() {
     export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
 }
 
-# uv_tool_install [--with WITH_PKG...] PACKAGE...  (per-user, into ~/.local/bin)
+# uv_tool_install [--python VER] [--with WITH_PKG...] PACKAGE...  (per-user, into ~/.local/bin)
 uv_tool_install() {
     ensure_uv
     local with_args=()
+    local python_args=()
     local pkgs=()
     while [ $# -gt 0 ]; do
         case "$1" in
+        --python)
+            shift
+            [ $# -gt 0 ] || die "--python requires a version"
+            python_args=(--python "$1")
+            ;;
         --with)
             shift
             [ $# -gt 0 ] || die "--with requires a package name"
@@ -378,10 +384,14 @@ uv_tool_install() {
             log "uv tool $pkg already installed"
         elif is_simulate; then
             curl -fsS -o /dev/null "https://pypi.org/pypi/${bin_name}/json" || die "$pkg not found on PyPI"
-            log "[simulate] uv tool $pkg ${with_args[*]:-} is available on PyPI"
+            log "[simulate] uv tool $pkg ${python_args[*]:-} ${with_args[*]:-} is available on PyPI"
         else
-            log "Installing $pkg ${with_args[*]:-} with uv tool..."
-            uv tool install --force "${with_args[@]}" "$pkg"
+            if [ ${#python_args[@]} -gt 0 ]; then
+                log "Ensuring managed Python ${python_args[1]} via uv..."
+                uv python install "${python_args[1]}" 2>/dev/null || true
+            fi
+            log "Installing $pkg ${python_args[*]:-} ${with_args[*]:-} with uv tool..."
+            uv tool install --force "${python_args[@]}" "${with_args[@]}" "$pkg"
         fi
     done
     add_path_line 'export PATH="$HOME/.local/bin:$PATH"'

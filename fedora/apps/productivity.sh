@@ -16,7 +16,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/../lib/common.sh"
 
 app_wanted() {
-    [ -z "${PROD_APPS:-}" ] || [[ " ${PROD_APPS} " =~ " $1 " ]]
+    [ -z "${PROD_APPS:-}" ] || [[ " ${PROD_APPS} " == *" $1 "* ]]
 }
 
 # ani-cli (Arch: ani-cli)
