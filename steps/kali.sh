@@ -20,7 +20,7 @@ step_kali_core() {
     fi
     sudo env DEBIAN_FRONTEND=noninteractive apt-get "${apt_opts[@]}" full-upgrade || return 1
 
-    local pkgs=(git git-lfs stow zsh tmux ansifilter curl wget vim fzf zoxide lsd trash-cli htop starship nodejs npm neovim hcxdumptool hcxtools)
+    local pkgs=(git git-lfs stow zsh tmux ansifilter curl wget vim fzf zoxide lsd trash-cli htop starship nodejs npm neovim ripgrep fd-find tree-sitter-cli xclip python3-pynvim hcxdumptool hcxtools)
     # open-vm-tools only makes sense on VMware guests
     if [ "$(systemd-detect-virt 2>/dev/null || true)" = "vmware" ]; then
         pkgs+=(open-vm-tools)
@@ -29,6 +29,12 @@ step_kali_core() {
         sudo env DEBIAN_FRONTEND=noninteractive nala install -y "${pkgs[@]}" || return 1
     else
         sudo env DEBIAN_FRONTEND=noninteractive apt-get "${apt_opts[@]}" install "${pkgs[@]}" || return 1
+    fi
+
+    # Debian/Kali ships fd as "fdfind": expose it as "fd" for Neovim/Telescope
+    mkdir -p "$HOME/.local/bin"
+    if command -v fdfind >/dev/null 2>&1 && ! command -v fd >/dev/null 2>&1; then
+        ln -sf "$(command -v fdfind)" "$HOME/.local/bin/fd"
     fi
 
     mkdir -p "$TOOL_DIR"
