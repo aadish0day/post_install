@@ -298,6 +298,11 @@ arch_needs_aur() {
         return 0
     fi
 
+    # virtualbox.sh installs virtualbox-ext-oracle from AUR by default
+    if [ "${CFG_VIRTUALBOX:-false}" = true ]; then
+        return 0
+    fi
+
     # If any coding tools requiring AUR are selected
     if [ "${CFG_CODING:-false}" = true ] && [ -n "${CFG_CODING_TOOLS+x}" ] && [ ${#CFG_CODING_TOOLS[@]} -gt 0 ]; then
         local tool
@@ -408,6 +413,10 @@ build_plan_arch() {
 
     if [ "${CFG_VMWARE:-false}" = true ] && [ -f "$distro_dir/virt/vmware-workstation.sh" ]; then
         plan_add "Install VMware Workstation (arch/virt/vmware-workstation.sh)" run_module "arch/virt/vmware-workstation.sh"
+    fi
+
+    if [ "${CFG_VIRTUALBOX:-false}" = true ] && [ -f "$distro_dir/virt/virtualbox.sh" ]; then
+        plan_add "Install VirtualBox (arch/virt/virtualbox.sh)" run_module "arch/virt/virtualbox.sh"
     fi
 
     if [ "${CFG_DOCKER:-false}" = true ] && [ -f "$distro_dir/apps/docker.sh" ]; then

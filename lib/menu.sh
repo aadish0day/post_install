@@ -55,6 +55,7 @@ CATALOG_HARDWARE=(
 CATALOG_VIRT=(
     "kvm|KVM / QEMU & virt-manager (libvirtd network)|CFG_KVM|"
     "vmware|VMware Workstation Host & Kernel Modules|CFG_VMWARE|"
+    "virtualbox|VirtualBox Host & DKMS Kernel Modules|CFG_VIRTUALBOX|file:virt/virtualbox.sh"
 )
 CATALOG_CODING=(
     "neovim|Neovim Modern Text Editor|CFG_CODING_TOOLS|all"
@@ -195,6 +196,7 @@ menu_badge_virt() {
     local virt_tags=()
     [ "$CFG_KVM" = true ] && virt_tags+=("KVM/QEMU")
     [ "$CFG_VMWARE" = true ] && virt_tags+=("VMware")
+    [ "$CFG_VIRTUALBOX" = true ] && virt_tags+=("VirtualBox")
     if [ ${#virt_tags[@]} -gt 0 ]; then
         local virt_str="" tag
         for tag in "${virt_tags[@]}"; do
@@ -582,6 +584,7 @@ menu_multi_virt() {
         case "$tag" in
         kvm) CFG_KVM=true ;;
         vmware) CFG_VMWARE=true ;;
+        virtualbox) CFG_VIRTUALBOX=true ;;
         esac
     done <<<"$sel"
 }
